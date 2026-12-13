@@ -43,6 +43,8 @@ irm https://raw.githubusercontent.com/yaoyue996/OpenBBS/main/scripts/install.ps1
 
 默认安装到用户目录：Linux / macOS 为 `~/openbbs`，Windows 为 `%USERPROFILE%\OpenBBS`。可通过环境变量 `OPENBBS_DIR`、`OPENBBS_PORT`、`OPENBBS_SITE_URL` 自定义。
 
+> 如果安装因网络中断而失败，重新运行上面的安装命令会自动续装。若安装已完成、需要重新部署程序文件（保留 `.env` 与 `data/`），请先设置 `$env:OPENBBS_FORCE = '1'` 再运行安装命令。
+
 ### Docker
 
 ```bash

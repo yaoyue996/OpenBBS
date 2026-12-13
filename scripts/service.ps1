@@ -58,7 +58,8 @@ function Stop-Service {
   }
   $servicePid = Get-ServicePid
   Write-Say "正在停止服务（PID $servicePid）…"
-  Stop-Process -Id $servicePid -Force -ErrorAction SilentlyContinue
+  # The PID may point to the cmd.exe wrapper created by Start-Service.
+  & taskkill.exe /PID $servicePid /T /F 2>$null | Out-Null
   Start-Sleep -Milliseconds 500
   Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
   Write-Say '服务已停止。'
@@ -77,11 +78,24 @@ function Start-Service {
 
   New-Item -ItemType Directory -Force -Path (Join-Path $Root 'data') | Out-Null
   Write-Say '正在启动服务…'
-  $process = Start-Process -FilePath $node `
-    -ArgumentList 'server.js' `
+
+  # Start Node through a detached cmd.exe wrapper. PowerShell lets child
+  # processes inherit its stdout pipe handles, so calling Start-Process
+  # directly would keep install/update scripts waiting for EOF until the
+  # server exits. The wrapper redirects Node output to the usual log files.
+  $Launcher = Join-Path $Root 'data\openbbs-run.cmd'
+  $LauncherContent = @'
+@echo off
+pushd "%~dp0.." >nul
+set "OPENBBS_NODE=%~dp0..\.runtime\node\node.exe"
+if not exist "%OPENBBS_NODE%" set "OPENBBS_NODE=node.exe"
+"%OPENBBS_NODE%" server.js 1>"%~dp0openbbs.log" 2>"%~dp0openbbs.err.log"
+'@
+  [IO.File]::WriteAllText($Launcher, ($LauncherContent -replace "`r?`n", "`r`n"), [Text.ASCIIEncoding]::new())
+
+  $process = Start-Process -FilePath $env:ComSpec `
+    -ArgumentList @('/d', '/c', "`"$Launcher`"") `
     -WorkingDirectory $Root `
-    -RedirectStandardOutput $LogFile `
-    -RedirectStandardError $ErrFile `
     -WindowStyle Hidden `
     -PassThru
 
@@ -107,6 +121,8 @@ function Start-Service {
     Write-Say "服务已启动：http://localhost:$port （PID $($process.Id)）"
   } else {
     Write-Say '服务启动失败，最近日志：'
+    & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null
+    Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
     if (Test-Path $ErrFile) { Get-Content $ErrFile -Tail 30 }
     if (Test-Path $LogFile) { Get-Content $LogFile -Tail 30 }
     exit 1

@@ -75,6 +75,10 @@ irm https://raw.githubusercontent.com/yaoyue996/OpenBBS/main/scripts/install.ps1
 
 登录后请立即在「个人设置」中修改密码，修改成功后该文件会自动删除。
 
+> 如果安装因网络中断而失败，重新运行安装命令会自动检测并继续未完成的安装。
+> 如果安装已完成、需要重新部署程序文件（保留 `.env` 与 `data/`），先执行
+> `$env:OPENBBS_FORCE = '1'`，再运行安装命令。
+
 ### Docker
 
 ```bash
@@ -602,8 +606,22 @@ npm.cmd run reset-password -- admin
 
 ### 升级 Node.js
 
-- 一键安装：重新运行安装脚本会检测版本，但已有安装会被拒绝；请手动下载新版 Node.js 到 `.runtime/node`，或删除 `.runtime/node` 后重新运行安装程序（注意不要删除 `data/`）。
+- Windows 一键安装：设置 `$env:OPENBBS_FORCE = '1'` 后重新运行安装脚本。脚本会检测 Node.js 版本，必要时下载新版到 `.runtime/node`，并保留 `.env` 与 `data/`。
+- Linux / macOS 一键安装：升级系统 Node.js，或手动下载新版 Node.js 到 `.runtime/node`。
 - 系统 Node.js：通过包管理器 / nvm 升级后重启服务。
+
+### 重新运行安装脚本提示已有安装（Windows）
+
+如果上次安装中断，安装脚本会识别出不完整的安装并自动续装，不会覆盖 `.env` 与 `data/`。
+
+如果确需在完整安装上重新部署程序文件，请使用强制重装模式：
+
+```powershell
+$env:OPENBBS_FORCE = '1'
+irm https://raw.githubusercontent.com/yaoyue996/OpenBBS/main/scripts/install.ps1 | iex
+```
+
+强制重装只覆盖程序文件，`.env`、`data/`、`.runtime/` 与 `node_modules/` 会保留。若要完全清空重装，请先备份并手动删除安装目录。
 
 ### 能否多实例 / 负载均衡
 
